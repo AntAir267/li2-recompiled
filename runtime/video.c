@@ -99,6 +99,8 @@ static void movie_free(Movie *m)
     free(m);
 }
 
+void film_over(void);                   /* game.c: Escape counts again once let go */
+
 /* the game's loop: show the frame that is due; at the end tell the notify window */
 static void movie_tick(void)
 {
@@ -121,6 +123,7 @@ static void movie_tick(void)
         if (m->voice >= 0 && voice_playing(m->voice, NULL))
             return;                     /* (the soundtrack's last part) */
         LOG(LOG_ALWAYS, "movie: ended after %d frames", m->shown);
+        film_over();
         m->running = 0;
         m->ended = 1;
         m->event_due = 1;
@@ -146,16 +149,21 @@ void video_tick(void)
 int video_playing(void) { return playing != NULL; }
 
 /* A controller button skips a movie as a key does: the game's movie window procedure (0x81ce72)
-   stops a skippable movie on any WM_KEYDOWN, and in its loop the game reads no DirectInput, so
-   the button is handed to it as an Escape key press. (The keyboard's own keys get there as they
-   are.) */
-void video_skip_press(void)
+   stops a skippable movie on any WM_KEYDOWN, and in its loop the game reads no DirectInput, so the
+   button is handed to it as a key press. Space, not Escape: what the movie loop leaves unread goes to
+   what comes next, and Escape quits the game there. */
+void video_pad_press(void)
 {
     if (!playing || !playing->running)
         return;
-    post_message(0x0100, 0x1b, 0x00010001u);       /* WM_KEYDOWN, WM_KEYUP: VK_ESCAPE */
-    post_message(0x0101, 0x1b, 0xc0010001u);
+    post_message(0x0100, 0x20, 0x00390001u);       /* WM_KEYDOWN, WM_KEYUP: VK_SPACE */
+    post_message(0x0101, 0x20, 0xc0390001u);
 }
+
+/* The toolkit calls this for Escape on the keyboard, before it posts the key itself: that WM_KEYDOWN
+   already stops the movie. (Handing over another one stopped the next movie too, or, after the last,
+   quit the game at the menu [verified: tests/setup_window.py's run, 2026-12-25].) */
+void video_skip_press(void) {}
 
 /* RenderFile: open the movie (wide path) */
 static uint32_t open_movie(Movie *m, uint32_t wpath)
@@ -327,8 +335,10 @@ METHOD(mc_Pause, 1) { Movie *m = MOV(ARG(0)); m->running = 0; if (m->voice >= 0)
 METHOD(mc_Stop, 1)
 {
     Movie *m = MOV(ARG(0));
-    if (m->running)
+    if (m->running) {
         LOG(LOG_ALWAYS, "movie: stopped after %d frames", m->shown);
+        film_over();
+    }
     movie_stop(m);
     return S_OK;
 }

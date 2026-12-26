@@ -18,8 +18,12 @@ CFLAGS_COMMON = -std=gnu11 -g -fno-strict-aliasing -frounding-math -fno-omit-fra
 GEN_OPT ?= -O2
 CFLAGS_GEN = $(CFLAGS_COMMON) $(GEN_OPT) -w -DCPU_FAST_MEM
 CFLAGS_RT = $(CFLAGS_COMMON) -O2 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -Wno-missing-field-initializers
-# FFmpeg: the Miles stand-in's MP3 streams (the speech)
-LDFLAGS = -rdynamic $(SDL3)/lib/libSDL3.a -pthread -lm -ldl -lz -lvulkan -lavformat -lavcodec -lswresample -lavutil
+# FFmpeg: the Miles stand-in's MP3 streams (the speech); the release packager gives its own build
+FFMPEG_CFLAGS ?=
+FFMPEG_LIBS ?= -lavformat -lavcodec -lswresample -lavutil
+CFLAGS_RT += $(FFMPEG_CFLAGS)
+# (Vulkan's functions are fetched by name: nothing links to it)
+LDFLAGS = -rdynamic $(SDL3)/lib/libSDL3.a $(FFMPEG_LIBS) -pthread -lm -ldl -lz
 
 # the game's own files (runtime/) and the toolkit's: the core, the DirectX 6/7 renderer, and of the
 # music libraries Miles (with its MIDI) and DirectMusic 7

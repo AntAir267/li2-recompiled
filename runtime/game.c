@@ -171,7 +171,7 @@ static int in_dialogue(void)
     return (R32(0x5d3fd5cu) || R8(0x5d399d8u) == 1) && speech_playing();
 }
 
-static int hook_input_read_fn(CPU *c)
+static int input_read(CPU *c)
 {
     uint32_t out = R32(c->esp + 8);
     F_0041f9c9_orig(c);
@@ -199,6 +199,27 @@ static int hook_input_read_fn(CPU *c)
     if (out)
         W32(out, w);
     return 1;
+}
+
+/* A film skipped with Escape (or the controller's B, Start): the key is still down when the game goes
+   on, and at the main menu Escape quits. After a film it counts only once it has been let go
+   (film_over: video.c, when a film stops or ends) [verified: Escape tapped and held, B held]. */
+static int escape_stale;
+void film_over(void) { escape_stale = 1; }
+
+static int hook_input_read_fn(CPU *c)
+{
+    uint32_t out = R32(c->esp + 8);
+    int r = input_read(c);
+    if (escape_stale) {
+        if (c->eax & 0x40000000u) {
+            c->eax &= ~0x40000000u;
+            if (out)
+                W32(out, c->eax);
+        } else
+            escape_stale = 0;
+    }
+    return r;
 }
 
 /* Loading (0x42a870): the game draws and presents its loading screen after every item it loads;
@@ -509,9 +530,27 @@ static void joystick_hotplug(void)
     }
 }
 
+/* The log says which screen is up when it changes ("[SCREEN] menu", "[SCREEN] town", "[SCREEN] zone-N"), for
+   tools/smoke.sh and the farm's run-check; it reads the game, never writes it. */
+static void screen_log(void)
+{
+    static uint32_t shown = ~0u;
+    uint32_t zone = R32(0x896c90u + 0x59 * 4);
+    if (video_playing() || recent(loading_frame) || (!in_frontend && !(zone && zone < 35)))
+        return;                         /* (a movie, a loading screen, nothing yet) */
+    uint32_t now = in_frontend ? 0 : zone;
+    if (now == shown)
+        return;
+    shown = now;
+    if (now == 0) LOG(LOG_ALWAYS, "[SCREEN] menu");
+    else if (now == 2) LOG(LOG_ALWAYS, "[SCREEN] town");
+    else LOG(LOG_ALWAYS, "[SCREEN] zone-%u", now);
+}
+
 void game_frame(unsigned long frame)
 {
     (void)frame;
+    screen_log();
     joystick_hotplug();
     extern void mss_frame(void);
     mss_frame();                        /* Miles: stream callbacks, 3D gains */

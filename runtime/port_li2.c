@@ -26,6 +26,7 @@
 
 /* ------------------------------------------------------------------ start-up and frames */
 void video_tick(void);
+void video_pad_press(void);
 void ddraw_init(void);
 uint32_t dmusic_cocreate(uint32_t clsid, uint32_t iid, uint32_t ppv);
 void framerate_frame(double ms);
@@ -150,7 +151,7 @@ int port_pad_send(int joy, const PadState *st)
     for (int b = 0; b < PAD_BUTTONS; b++)
         pressed |= st->button[b] && !was[b];
     if (pressed)
-        video_skip_press();             /* (any button skips a movie, as any key: video.c) */
+        video_pad_press();              /* (any button skips a movie, as any key: video.c) */
     if (st->button[PAD_START] != was[PAD_START])
         key(DIK_ESCAPE, st->button[PAD_START]);                 /* the pause menu */
     memcpy(was, st->button, sizeof was);

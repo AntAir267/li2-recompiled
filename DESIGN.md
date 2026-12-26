@@ -7,8 +7,8 @@ Bring your own game: the repository holds only our tools and runtime; each user'
 translated and compiled on their machine.
 
 These are working notes, kept as the work went. Paths under `work/` are local scratch and are not in
-the repository; "the Win Max" is a GPD Win Max 2 (the target machine) and "the desktop" a 5800X3D
-with an RTX 4070 (test runs).
+the repository; "the handheld" is the target machine (an AMD handheld PC) and "the desktop" a PC with
+an NVIDIA card (test runs).
 
 ## Decisions (2026-10-25)
 
@@ -271,11 +271,14 @@ original, sha256 385f22...) and _data/.
   picture (ddraw_image_*) pillarboxed to the window, soundtrack a runtime voice; a movie that
   cannot open ends at once (the game ignores RenderFile's failure and would wait forever);
   intro_movies = off skips the three start-up movies. Skipping: the game's movie window stops a
-  skippable movie on any key; a controller button is handed to it as an Escape press (its movie
+  skippable movie on any key; a controller button is handed to it as a press of Space (its movie
   loop reads no DirectInput). The game plays the LEGO Software logo unskippable (0x402990 passes
   0 as 0x81c693's third argument, kept at 0x5d51700); since 2026-10-29 video.c sets it to 1 for the three start-up movies, so each
   stops on the first key or button [verified: a windowed run on a virtual display, LI2_PAD A in
-  each: all three stopped at the press]. The outro (OutroFMV, at the end
+  each: all three stopped at the press]. Escape is still down when the last film gives way to
+  the main menu, where Escape quits: after a film the game doesn't see it (or the controller's B or Start)
+  until it has been let go (game.c film_over) [verified on 2026-12-25 on a hidden display: Escape tapped and
+  held, Return held, B and Start held: the menu each time; before, Escape quit the game]. The outro (OutroFMV, at the end
   and from Pepper's House) goes through the same routine (0x81c630). The game sets no movie
   volume: full, as shipped.
 - Button names (game.c): the minigames' control panels ("CONTROL<n>": BUTTON_4 Fire Bananas)
@@ -316,19 +319,19 @@ original, sha256 385f22...) and _data/.
   and reflections, AO, better shadows, AA, anisotropic filtering) wait until the game plays start
   to finish at its defaults with no known crashes (not yet shown: needs real saves past the town;
   the edited test saves cannot reach the z90 hubs). Whatever is on by default must hold the
-  original frame rate on the GPD Win Max 2. The Vulkan renderer keeps depth (and can be given
+  original frame rate on the handheld. The Vulkan renderer keeps depth (and can be given
   normals and motion vectors) for them; not started.
 
 - Overhead baseline (2026-10-27, tests/perf_town.sh: the scripted town, test run, off-screen
   1920x1080, LI2_BENCH=1 so GPU targets are not mirrored to memory as in test runs, measured from
-  frame 8700; tests/perf_byfn.sh totals the profile): Win Max (890M, RADV): game thread 1.50 ms
+  frame 8700; tests/perf_byfn.sh totals the profile): handheld (an RDNA 3.5 laptop GPU, RADV): game thread 1.50 ms
   of CPU a frame, GPU 1.0 ms a frame (LI2_VK_STATS; 0.7 ms idle between frames), slowest frame 2.1
-  ms; the desktop: game thread 1.58 ms, all threads 1.66 ms. CPU by function (Win Max):
+  ms; the desktop: game thread 1.58 ms, all threads 1.66 ms. CPU by function (handheld):
   the game's character skinning 0x86b3c0 23.5%, d3d.c's CPU transform and lighting (tnl_vertex,
   fetch_vertex, draw_impl, xform4, color4) ~18%, libc 6.6%, RADV 6.1%, the rest spread over
   translated functions. Without LI2_BENCH a test run spends a further ~35% in surface_fill_mem
   (render targets mirrored for the memory hashes): a test-run cost only.
-- Overhead removed (2026-10-27, tests/perf_town.sh as above; game thread CPU ms a frame, Win Max
+- Overhead removed (2026-10-27, tests/perf_town.sh as above; game thread CPU ms a frame, handheld
   / desktop): baseline 1.50 / 1.58.
   1. Character skinning hand-written (runtime/skin.c, HOOKS 'skin' on 0x86b3c0): the same x87
      arithmetic in the same order (long double, rounded to float where the game stores), the calls
@@ -338,7 +341,7 @@ original, sha256 385f22...) and _data/.
      its characters itself): tnl_range_unlit computes only what vk_draw reads (position, packed
      colours, texture coordinates) straight from the vertex bytes. Checked against tnl_vertex for
      every vertex of the town scene (71 million, none differed). 1.15 / 1.17 [verified].
-  Together: -23% (Win Max), -26% (desktop). Next in the profile (Win Max): libc 10% (copies:
+  Together: -23% (handheld), -26% (desktop). Next in the profile (handheld): libc 10% (copies:
   SwVertex arrays into vk's queue, 124 bytes a vertex), tnl_range_unlit 8.6%, RADV 7.7%, the x87
   helpers (fpu_com, fpu_sw) ~6%, the rest spread over translated functions.
 - GPU VERTICES (2026-10-28, an option to compare; Display screen, option
@@ -486,7 +489,7 @@ silent; tests/perf_town.sh before and after.
 ## On AntiStatic (2026-11-12)
 
 The translator and the runtime's core, DirectX 6/7 renderer, Miles and DirectMusic are now the
-AntiStatic toolkit's (third_party/antistatic, a git submodule pinned at v0.2.47; its
+AntiStatic toolkit's (third_party/antistatic, a git submodule pinned at v0.2.70; its
 docs/MOVING.md), which took them in from this port and its siblings. What stays here is the
 game's: port.h, game.c, menu.c, native.c, skin.c, prompts.c, video.c, framerate.c, ftrace.c,
 widescreen.c, and port_li2.c, the hooks the toolkit calls: the display layer's set-up
@@ -535,15 +538,34 @@ __CxxFrameHandler (0x8405c0: each __ehhandler stub loads a FuncInfo, magic 0x199
 there) and _except_handler3 (0x84b00c: 14 SEH3 frames push it) are named in builds/en_v2.py
 (CXX_FRAME_HANDLERS, SEH_HANDLERS); with them the translator finds 40 C++ try/catch tables and 14
 __try scope tables (none before), so a caught exception goes on. No test route reaches one: the
-hashes are unchanged. The v0.2.46 baselines held on the Steam Deck (menu, town) and on the studio
-PC (Intel, software Vulkan: the zones and dialogue) as recorded on the T7.
+hashes are unchanged. The v0.2.46 baselines held on the Steam Deck (menu, town) and on an Intel PC (software Vulkan: the zones and dialogue) as recorded on the desktop test PC.
 
-Gaps found on the way (told to the AntiStatic chat): v0.2.0 named its one 3D provider "Miles Fast
+v0.2.70 (2026-12-24): every recorded run is identical to the baselines, memory and drawing [verified:
+menu 30 and town 160 hashes, the five zones with both renderers 191 each, the dialogue probe]. It
+starts on systems with an old Vulkan loader (functions fetched by name: nothing links to Vulkan now)
+and says so when the driver is too old.
+
+Gaps found on the way (reported to the toolkit): v0.2.0 named its one 3D provider "Miles Fast
 2D Positional Audio" (now port_miles_providers); MP3 streams failed silently on v0.2.0 (fixed in
 v0.2.2: the renderer's swr_init replaced FFmpeg's); there is no --play (no arguments plays: the
 menu entry changed); frame_limit has no "auto" (the FRAME LIMIT row's on, with VSYNC
 off, no longer limits); Miles never calls a stream's end callback (the game's only pauses the
 finished stream, so nothing changes here).
+
+## Release (2026-12-24)
+
+The download is made by AntTools' shared packager; this repository gives it tools/smoke.sh, and in
+tools/release: VERSION, NOTES.md and files.manifest (the files setup takes from the player's copy, with
+their SHA-256: the exe, _data and the four movies; "* " may differ: GameSetup.txt, Settings.set,
+SaveDef.lgo; "? " may be missing). The disc's exe is the one builds/en_v2.py names, and has no copy
+protection [verified: the InstallShield cabinets of a CD image; plain MSVC 6 sections, no SafeDisc /
+SecuROM / LaserLok marks]. assets/icon.png is ours (tools/release/icon_art.py).
+- tools/smoke.sh: a new game to the menu and the town, off-screen; it reads the "[SCREEN] menu / town /
+  zone-N" lines game.c logs when the screen changes, and fails on a crash, a hang or a still picture.
+- tests/setup_window.py: the download used as a player would, on a hidden display: the setup window, the
+  build, Play, the films skipped, the menu, a new game to the town.
+- The disc has "_data/sounds/z21FSH/Ambience MIDI" and "z39ASB/Ambience MIDI", with a space, and the
+  exe asks for them so; copies unpacked with unshield have "Ambience_MIDI" there.
 
 ## Ruled out
 

@@ -12,7 +12,14 @@ your computer and built against a stand-in for Windows and DirectX on SDL3 and V
 **Bring your own game.** This repository holds only the translator and the runtime, never any of the
 game's code or data. You need your own copy of the game (English Version 2 exe).
 
-## Building
+## Download
+
+The [releases page](https://github.com/AntAir267/li2-recompiled/releases) has an AppImage for 64-bit
+Linux. Make it executable and open it: setup asks for your CD, an image of it or the installed game's
+folder, checks the files, and builds the game on your computer once (a few minutes). After that the same
+file starts the game, without the disc. What works and what doesn't is on the release's page.
+
+## Building from source
 
 See [BUILDING.md](BUILDING.md). In short: build SDL3, then
 

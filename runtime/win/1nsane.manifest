@@ -2,7 +2,7 @@
 <!-- Windows: file names are UTF-8 in the program (fan content has names such as csájld.png),
      the window is sized in real pixels on high-DPI screens, and paths may be long. -->
 <assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
-  <assemblyIdentity type="win32" name="1nsane-native" version="1.0.0.0"/>
+  <assemblyIdentity type="win32" name="li2-native" version="1.0.0.0"/>
   <application xmlns="urn:schemas-microsoft-com:asm.v3">
     <windowsSettings>
       <activeCodePage xmlns="http://schemas.microsoft.com/SMI/2019/WindowsSettings">UTF-8</activeCodePage>
