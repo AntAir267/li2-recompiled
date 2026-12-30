@@ -567,8 +567,37 @@ SecuROM / LaserLok marks]. assets/icon.png is ours (tools/release/icon_art.py).
 - The disc has "_data/sounds/z21FSH/Ambience MIDI" and "z39ASB/Ambience MIDI", with a space, and the
   exe asks for them so; copies unpacked with unshield have "Ambience_MIDI" there.
 
+## Player reports on 0.1.0-alpha (2026-12-30)
+
+- Skate park crash (also from the computer in Pepper's house): its sounds 446-449 are named by a
+  folder alone; fopen opens a folder on Linux and its size came back as -1. game.c hook_sound_load
+  leaves such a sound out. The toolkit refuses folders itself from v0.2.72: drop the hook then
+  [verified: zone 1 plays its two minutes].
+- The menu at the end of a minigame ignored the controller's A: it is the area's state 5 (0x86ccd1),
+  and only state 3, the pause menu, had A as Return. A confirms there too now, once it has been let
+  go of (held from the game it chooses nothing); B confirms as shipped [verified: pictures, A held, A, B].
+- "Nothing at the police station" after the stereo: not a fault of the port. The story is the table at
+  0x88f640 (8 bytes a step: zone, flag, mask, value; the step is flag 0x58). Step 56, with the stereo,
+  waits for flag 0x8e = 0xf: the four dancing Brickster-Bots BBR0, BBG0, BBB0, BBY0 caught. Within 12
+  units of Pepper a bot dances faster and faster (0x4d10d4: 600 ticks, 20 s) until it comes loose,
+  and is caught within 2 units (0x4ccbe7). Only then is step 57 the police station (0x4b9361). The islanders'
+  hint already names the station at step 56. Played through 56, 57, 58 from an edited save, on foot
+  and arriving on the skateboard; the bots are caught at 30, 60 and 90 fps [verified]. No pizzas can be
+  thrown in steps 56-60 (0x874295): the game's own rule [verified: decompile].
+- Skateboard speed in the town: 22.5 units a second, running 28.9, both the same at 30, 60 and 90 fps
+  [verified: LI2_WATCH]. The board's limit is 0.75 a 1/30 s in the game's code (0x7eaf01, moved by the
+  clock in 0x7eb05d) [verified: decompile]; not measured in the original running.
+- For such tests: runtime/watch.c (LI2_WATCH, LI2_WARP, LI2_OBJECTS), LI2_FAST_LOAD=1 (a test run
+  loads in a tenth of the frames), and a save's story step: dwords at 16 and 0x13c, the flag table from
+  flag 0xf at 0x18.
+
 ## Ruled out
 
+- Films on a screen inside a scene (LEGO Island Xtreme Stunts builds its own DirectShow graph for them and
+  crashes without one): not here. The MPEG-1 splitter's CLSID (336475d0) is in the exe at 0x88d3a4, but
+  nothing refers to it; of the five CoCreateInstance calls one is the full-screen films' (0x81c86e) and
+  four are DirectMusic's (0x85a312, 0x85a677, 0x85a7d5, 0x85a853: the class ids). The exe imports no registry functions either, so a
+  forgotten registry key can't lose a setting [verified: its imports, calls and constants, 2026-12-27].
 - Zones 13, 19, 27 (z90 hubs) and 34 crashing when loaded from an edited town save: the save, not
   the port. The save restores the path-object pool (60 x 0x84 at 0x5d40280, 0x447b35; in the file
   0x4dc-0x24bc, after marker 0x0f0ff00f) and the objects' states (after 0x0a0aa00a) [verified:

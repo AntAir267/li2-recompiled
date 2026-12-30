@@ -35,7 +35,7 @@ manifest = "tools/release/files.manifest"
 steps = [["translating it to C, on this computer (about a minute)", "tools/recomp.py", "{game}", "{bundle}/builds/en_v2.py", "{build}/gen"]]
 same = [["FUNCS_SHA256", "{build}/gen/funcs.h"]]
 compile = ["{build}/gen/*.c"]
-cflags = ["-std=gnu11", "-O2", "-w", "-DCPU_FAST_MEM", "-fno-strict-aliasing", "-frounding-math", "-fno-omit-frame-pointer", "-fPIE",
+cflags = ["-std=gnu11", "-O2", "-w", "-mllvm", "--fixup-byte-word-insts=false", "-DCPU_FAST_MEM", "-fno-strict-aliasing", "-frounding-math", "-fno-omit-frame-pointer", "-fPIE",
           "-I", "{bundle}/include", "-I", "{build}/gen"]
 program = "bin/li2"
 run = ["--window", "--user", "{user}", "--game", "{game}", "--logfile", "{user}/last-run.log"]

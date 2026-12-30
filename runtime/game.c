@@ -123,19 +123,31 @@ static int hook_frontend_fn(CPU *c)
    The game's menus confirm with Return (0x10000) and go back with Escape (0x40000000); its
    joystick buttons are the actions (pad.c: A is ACTION 2, jump; B ACTION 3, talk). While a menu is
    up (the front end, or an area's pause menu: its state 3), the controller's A is Return and B is
-   Escape, as on a console. The keyboard is as shipped. */
+   Escape, as on a console. The menu at the end of a minigame (state 5, 0x86ccd1: Continue, Restart,
+   Abort) has A too; B confirms there as shipped (Escape would open the pause menu over it). The
+   keyboard is as shipped. */
 #define JOY_BUTTONS 0x9ccec8u           /* the joystick's DIJOYSTATE2 buttons (0x80 = down) */
 static int area_paused;
 
 static unsigned long paused_frame = ~0ul;  /* (the pause menu last seen up: prompt_context) */
+static int area_ended, end_a_held;
 static int hook_area_input_fn(CPU *c)
 {
     uint32_t st = R32(c->esp + 4);
-    area_paused = st && R32(st) == 3;
+    uint32_t state = st ? R32(st) : 0;
+    static unsigned long ended_frame = ~0ul;
+    area_paused = state == 3;
+    area_ended = state == 5;
     if (area_paused)
         paused_frame = frame_count;
+    if (area_ended) {
+        /* (A still down from the game when the menu comes up is no choice: it counts once let go) */
+        if (ended_frame == ~0ul || frame_count - ended_frame > 1)
+            end_a_held = 1;
+        ended_frame = frame_count;
+    }
     F_00876480_orig(c);
-    area_paused = 0;
+    area_paused = area_ended = 0;
     return 1;
 }
 
@@ -189,6 +201,12 @@ static int input_read(CPU *c)
             w = (w & ~0x20u) | 0x10000u;
         if (R8(JOY_BUTTONS + 2) & 0x80)     /* B */
             w = (w & ~0x40u) | 0x40000000u;
+    } else if (area_ended) {
+        int a = R8(JOY_BUTTONS + 1) & 0x80;
+        if (!a)
+            end_a_held = 0;
+        else if (!end_a_held)
+            w = (w & ~0x20u) | 0x10000u;
     } else if (riding()) {
         int b = R8(JOY_BUTTONS + 2) & 0x80, x = R8(JOY_BUTTONS + 3) & 0x80;
         if (b || x)
@@ -235,10 +253,14 @@ static int hook_loading_frame_fn(CPU *c)
     static int on = -1;
     if (on < 0)
         on = option_bool("fast_loading", 1);
-    if (!on || deterministic)
+    /* (LI2_FAST_LOAD=1: a test run draws one of 40, by count, and so loads in a tenth of the time) */
+    static int fast_test = -1, nth;
+    if (fast_test < 0)
+        fast_test = getenv("LI2_FAST_LOAD") != NULL;
+    if (!on || (deterministic && !fast_test))
         return 0;
-    double t = host_ms();
-    if (t - last < 33.0) {
+    double t = deterministic ? 0 : host_ms();
+    if (deterministic ? ++nth % 40 != 0 : t - last < 33.0) {
         c->ret = R32(c->esp);           /* not this time */
         c->esp += 4;
         return 1;
@@ -468,6 +490,28 @@ static void framerate_init(void)
         hook_anim_play = hook_anim_play_fn;
 }
 
+/* An area's sound read into the next slot of its table (thiscall (number); 16 bytes a slot: +8 the number, +0xc
+   used, +0x10 the data). The skate park (z01BPK) has one with no file name, only its folder: Windows can't open a
+   folder, so Miles gave NULL and the game went on without that sound; Linux opens it, with a size of -1
+   ("out of program memory"). Answered as on Windows [verified: the skate park loads]. */
+static int hook_sound_load_fn(CPU *c)
+{
+    uint32_t t = c->ecx, number = R32(c->esp + 4), n = R32(t);
+    const char *name = gstr(R32(0x959040u + number * 32));
+    size_t len = name ? strlen(name) : 0;
+    if ((int32_t)n >= 0xc8 || !len || (name[len - 1] != '\\' && name[len - 1] != '/'))
+        return 0;
+    LOG(LOG_ALWAYS, "sound %u has no file name (%s): left out", number, name);
+    W32(t + n * 16 + 8, number);
+    W8(t + n * 16 + 0xc, 0);
+    W32(t + n * 16 + 0x10, 0);
+    W32(t, n + 1);
+    c->eax = n;
+    c->ret = R32(c->esp);
+    c->esp += 8;
+    return 1;
+}
+
 void menu_init(void);
 void skin_init(void);
 void native_init(void);
@@ -482,6 +526,7 @@ void game_init(void)
     hook_input_read = hook_input_read_fn;
     hook_area_input = hook_area_input_fn;
     hook_loading_frame = hook_loading_frame_fn;
+    hook_sound_load = hook_sound_load_fn;
     hook_frontend = hook_frontend_fn;
     hook_cd_check = hook_cd_check_fn;
     hook_mode_filter = hook_mode_filter_fn;
@@ -554,6 +599,8 @@ void game_frame(unsigned long frame)
     joystick_hotplug();
     extern void mss_frame(void);
     mss_frame();                        /* Miles: stream callbacks, 3D gains */
+    extern void watch_frame(void);
+    watch_frame();                      /* (tests: LI2_WATCH, LI2_WARP) */
 }
 
 /* win.c: the screen's refresh changed (a frame rate that follows it) */

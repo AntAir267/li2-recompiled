@@ -42,6 +42,9 @@ HOOKS = {
     # 0x876480 (state machine pointer: 3 = the pause menu), the front end through 0x7a8728
     0x41f9c9: 'input_read',
     0x876480: 'area_input',
+    # an area's sound loaded from its file (thiscall (sound number); the names: 0x959040, 32 bytes
+    # each): game.c, for a sound that has no file name
+    0x858c78: 'sound_load',
     # the game's clock for the frame (cdecl (frame number): 0x8a0850 = the frame's time in 1/30 s,
     # 0x8a0854 its inverse): framerate.c's per-frame values follow it
     0x42aa40: 'game_clock',
