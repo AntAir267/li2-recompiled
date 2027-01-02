@@ -45,6 +45,9 @@ HOOKS = {
     # an area's sound loaded from its file (thiscall (sound number); the names: 0x959040, 32 bytes
     # each): game.c, for a sound that has no file name
     0x858c78: 'sound_load',
+    # a walker's look ahead (object; 1: one of the vehicles is within 4 units of where he faces, and he
+    # waits a second): game.c lets one go who waits for a vehicle that is not on his path
+    0x458320: 'vehicle_ahead',
     # the game's clock for the frame (cdecl (frame number): 0x8a0850 = the frame's time in 1/30 s,
     # 0x8a0854 its inverse): framerate.c's per-frame values follow it
     0x42aa40: 'game_clock',
@@ -126,6 +129,13 @@ MEM_OVERRIDES['unit_clock_8724c4'] = (0x8724c4, 0x8a0850)
 #   each at 1.
 for a in (0x53655a, 0x53673e, 0x87497b, 0x87498d, 0x87499f, 0x882bc1):
     MEM_OVERRIDES['unit_clock_%x' % a] = (a, 0x8a0850)
+# The wrapped texts of the minigames' results screens and others (0x421cc4, on a 640 x 480 page) have
+# their height scaled by the screen's width / 640 (0x89974c), right at 4:3 only: on a wider screen
+# they ran off the bottom (issue 6). game.c points that read at the height * 4 / 3.
+MEM_OVERRIDES['text_height_421d41'] = (0x421d41, 0x89974c)
+# The skateboard's top speed in the town (0x7eaf01: 0.75 a 1/30 s, compared, then set): game.c's
+# option fast_skateboard raises both
+MEM_OVERRIDES['board_top_7eafca'] = (0x7eafca, 0x887378)
 # Literals the runtime may change: name -> {'value': literal, 'insns': [instructions using it]}.
 CONSTS = {
     # the projection's aspect, height / width as a float (0.75), pushed by the scene setup each
@@ -139,6 +149,10 @@ CONSTS = {
     'cursor_sh': {'value': 0x2c, 'insns': [0x414eb9]},
     'cursor_dx': {'value': 0x4, 'insns': [0x414e9e]},
     'cursor_dy': {'value': 0x4, 'insns': [0x414ea7]},
+    # the wrapped texts' lines (0x421cc4) are the font's height less 8 pixels apart, at any size: too
+    # far apart above 640 x 480. game.c scales the 8 with the screen, as the font is
+    'text_line_trim': {'value': 0x8, 'insns': [0x421d0f]},
+    'board_top': {'value': 0x3f400000, 'insns': [0x7eafee]},
 }
 # Per-frame steps kept to time (runtime/framerate.c): instruction -> kind. add: the memory operand
 # (or the value an fld loads) is a step made once a frame, scaled by the frames' worth of time;
@@ -248,6 +262,9 @@ FRAME_STEPS = {
     0x6ff48e: 'add', 0x6ff4bc: 'add', 0x6ff4f8: 'add', 0x6ff540: 'add', 0x6ff56e: 'add',
     0x6ff5aa: 'add', 0x6ff5e4: 'add', 0x6ff61e: 'add', 0x6ff90d: 'lerp', 0x6ff92f: 'lerp',
     0x6ff953: 'lerp',
+    # their steering is set to 0 when it is under 0.00999, just less than one step of 0.01: the
+    # cutoff has to shrink with the step, or above 30 fps the steering never leaves 0 (issue 5)
+    0x6da305: 'add', 0x6ff64a: 'add',
     # a flight (0x70f88c state 4: rise 0.024, forward 0.24, turn 0.1)
     0x70fd9a: 'add', 0x70fdac: 'add', 0x70fdbe: 'add',
     # a fuelled vehicle (0x71e90c): steering back to centre, speed + acceleration and + knock,

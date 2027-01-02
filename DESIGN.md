@@ -591,6 +591,41 @@ SecuROM / LaserLok marks]. assets/icon.png is ours (tools/release/icon_art.py).
   loads in a tenth of the frames), and a save's story step: dwords at 16 and 0x13c, the flag table from
   flag 0xf at 0x18.
 
+## Player reports on 0.1.1-alpha (2027-01-01)
+
+- Skydiving (zone 25, z38PAR) could not be steered left or right above 30 fps, a fault of the port: the
+  steering grows by 0.01 a frame (FRAME_STEPS, so 0.005 at 60 fps) and is set to 0 when under 0.00999
+  (0x6da305), so it never left 0. The cutoff is scaled with the step now, here and in zone 30, which has
+  the same code (0x6ff64a) [verified: 4.2 radians a second at 30, 60 and 90 fps; zone 30 steers at
+  60; neither was played to a passing score]. A
+  scan for other cutoffs about as big as a scaled step found none that resets its own value.
+- Text off the bottom of the results screens: 0x421cc4 (wrapped texts on a 640 x 480 page) scaled the
+  height by the screen's width / 640 and put the lines at the font's height less a fixed 8 pixels.
+  MEM_OVERRIDES text_height and CONSTS text_line_trim use the height now [verified: skydiving's screen
+  at 16:9 has the lines where 640 x 480 has them].
+- The garage's couple (NUBB, NANC) standing still for good: a bug of the original's rules, the same at 30
+  fps. An islander looks 4 units ahead, the way he faces, for the vehicles in the list at 0x5d4a328
+  (0x458320), and waits a second if there is one. Turned to Pepper beside the parked car SPD0 he is left
+  facing it, and only walking turns him back. game.c hook_vehicle_ahead: one who has not moved for three
+  looks looks along his path (walker +0x5c) instead, so a vehicle on the path still stops him [verified:
+  both walk on about 3 s after Pepper leaves, every time, at 30 and 60 fps; before, they stood for good].
+  Found in the original's code; the original itself was not run to compare. Without Pepper nobody stops
+  for good in up to five minutes at 30, 60 and 90 fps [verified: LI2_TRACK].
+- FAST SKATEBOARD (Controls; options.txt fast_skateboard, off by default): the board's top speed in the
+  town 1.125 instead of 0.75 a 1/30 s (0x7eaf01) [verified at 60 fps: 33.8 units a second on, 22.5 off,
+  as shipped; running is 28.9].
+- The blue dancing bot (BBB0) stays beside the jail at 30, 60 and 90 fps alike [verified: LI2_TRACK].
+- Islanders pointing the wrong way to the police station: not settled.
+- Closing the window during a film left the program running for good (found by the toolkit's chat): the
+  game frees the film and clears its "over" flag on WM_CLOSE (0x81ccd6), and its film loop (0x81c693)
+  drops WM_QUIT and waits for the flag. video.c video_tick ends the program there [verified:
+  tests/close_window.sh, also at the menu, where it always worked]. A close in the first instant, before
+  the game reads messages, is not heeded: it opens its second window and goes on.
+- options.txt resolution = WxH: the toolkit (v0.2.70) draws it at 8 times the size each way, and refuses
+  sizes outside its list unless it is the screen's own; native and original are right. Fixed for v0.2.72
+  [reported by the toolkit's chat from test runs of this game at eight settings; not checked here].
+  "native" stays maximized there as before [same report]. When moving to it, drop hook_sound_load.
+
 ## Ruled out
 
 - Films on a screen inside a scene (LEGO Island Xtreme Stunts builds its own DirectShow graph for them and

@@ -46,6 +46,7 @@ void camera_speed_set(int speed);
 void win_rumble_set(int on);
 void pad_options(void);
 void camera_tilt_set(int percent);
+void fast_skateboard_set(int on);
 void vk_options(void);
 void d3d_gpu_transform_set(int on);
 void d3d_native_set(int on);
@@ -107,6 +108,9 @@ static void tilt_set(int v)
     camera_tilt_set(v);
 }
 
+static int board_get(void) { return option_bool("fast_skateboard", 0); }
+static void board_set(int v) { option_set("fast_skateboard", v ? "on" : "off"); fast_skateboard_set(v); }
+
 /* PROMPTS (prompts.c): the on-screen button prompts, their look and which kinds */
 static int prompts_get(void) { return option_bool("prompts", 0); }
 static void prompts_set(int v) { option_set("prompts", v ? "on" : "off"); }
@@ -139,6 +143,7 @@ static const Row rows[] = {
     {9, "CAMERA", T_SCREEN, NULL, NULL, 30},       /* opens our screen 30 */
     {9, "CONTROLLER", T_SCREEN, NULL, NULL, 31},
     {9, "PROMPTS", T_SCREEN, NULL, NULL, 32},
+    {9, "FAST SKATEBOARD", T_TOGGLE, board_get, board_set},
     {31, "DEAD ZONE", T_SLIDER, dz_get, dz_set},
     {31, "VIBRATION", T_TOGGLE, rumble_get, rumble_set},
     {32, "BUTTON PROMPTS", T_TOGGLE, prompts_get, prompts_set},

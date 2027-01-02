@@ -143,6 +143,13 @@ void video_tick(void)
 {
     if (playing)
         movie_tick();
+    /* The window closed during a movie: the game's window procedure frees the graph and clears the "over"
+       flag (0x81ccd6: 0x5d5172c, 0x5d5172d), but its loop (0x81c693, 0x5d516f8 set) waits for that flag,
+       dropping WM_QUIT, for good; the program ends here instead [verified: tests/close_window.sh] */
+    else if (R32(0x5d516f8u) == 1 && !R8(0x5d5172cu) && !R8(0x5d5172du)) {
+        LOG(LOG_ALWAYS, "movie: the window was closed");
+        game_exit(0);
+    }
 }
 
 /* a movie is on the screen (prompts.c draws nothing over it) */
@@ -324,9 +331,10 @@ METHOD(mc_Run, 1)
         m->ended = 0;
         playing = m;
         m->start_ms = now_ms() - (double)m->shown / m->fps * 1000.0;
-        if (m->voice >= 0)
+        if (m->voice >= 0) {
             voice_set_gain(m->voice, m->gain, m->gain);
             voice_play(m->voice, 1);
+        }
         LOG(LOG_ALWAYS, "movie: Run");
     }
     return S_OK;

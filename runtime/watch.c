@@ -5,11 +5,14 @@
    change a second at any rate).
    LI2_WARP=<x>/<y>/<z>@<frame>,... : Pepper (the object at 0x9ccb10, its place at +0x3c) moved there
    once, on that frame; <name>+<n>@<frame> : n beside the area's object of that name (4 letters).
+   LI2_TRACK=<frames> : every so many frames, the place of every object of the area that has moved
+   since the last time (who walks, and who has stopped).
    LI2_OBJECTS=<frame> : that frame, every object of the area logged (0x975e54, 0x68 bytes each, their
    count at 0x975e50): offset in the table, name, place, flags (+0x60), distance (+0x5c -> +0x18), and
    its behaviours (+0x5c -> the first, +0x10 the next; the mask of the active ones at +8): the code
    (its table's first entry), the flag it waits for with mask and value, * if active. */
 #include "runtime.h"
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,10 +22,10 @@
 static void warp(void)
 {
     static int n = -1;
-    static struct { float x, y, z; unsigned long frame; char name[5]; } w[16];
+    static struct { float x, y, z; unsigned long frame; char name[5]; } w[32];
     if (n < 0) {
         n = 0;
-        for (const char *p = getenv("LI2_WARP"); p && *p && n < 16; p = strchr(p, ','), p = p ? p + 1 : p)
+        for (const char *p = getenv("LI2_WARP"); p && *p && n < 32; p = strchr(p, ','), p = p ? p + 1 : p)
             if (sscanf(p, "%f/%f/%f@%lu", &w[n].x, &w[n].y, &w[n].z, &w[n].frame) == 4 ||
                 sscanf(p, "%4[A-Z0-9]+%f@%lu", w[n].name, &w[n].x, &w[n].frame) == 3)
                 n++;
@@ -42,8 +45,28 @@ static void warp(void)
         }
 }
 
+static void track(void)
+{
+    static long every = -1;
+    static float last[1024][3];
+    if (every < 0)
+        every = getenv("LI2_TRACK") ? atol(getenv("LI2_TRACK")) : 0;
+    if (every <= 0 || frame_count % (unsigned long)every)
+        return;
+    for (uint32_t i = 0, o = R32(0x975e54u); o && i < R32(0x975e50u) && i < 1024; i++, o += 0x68) {
+        float p[3] = {RF32(o + 0x3c), RF32(o + 0x40), RF32(o + 0x44)};
+        char name[13] = "";
+        for (int k = 0; k < 12 && R8(o + k) > 32 && R8(o + k) < 127; k++)
+            name[k] = (char)R8(o + k);
+        if (fabsf(p[0] - last[i][0]) + fabsf(p[1] - last[i][1]) + fabsf(p[2] - last[i][2]) > 0.02f)
+            LOG(LOG_ALWAYS, "track: %lu %x %s %.2f %.2f %.2f", frame_count, i * 0x68, name, (double)p[0], (double)p[1], (double)p[2]);
+        memcpy(last[i], p, sizeof p);
+    }
+}
+
 void watch_frame(void)
 {
+    track();
     static int n = -1, every = 60;
     static struct { uint32_t a, off; int ind; char t; } w[24];
     warp();

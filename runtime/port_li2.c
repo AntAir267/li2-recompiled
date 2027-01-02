@@ -61,6 +61,8 @@ const char *port_option_help(const char *key)
                           "them are 0) or off (as shipped: whatever is left on the stack; for the next start)"},
         {"camera_tilt", "camera_tilt: how much of the game's downward camera tilt is kept, 0-100 % (100, the "
                         "default: as shipped)"},
+        {"fast_skateboard", "fast_skateboard: off (the default: as shipped, a little slower than running) or on (half "
+                            "as fast again, in the town)"},
         {"fog", "fog: off (no distance fog, the default) or on (as shipped)"},
         {"renderer", "renderer: d3d7 (the game's Direct3D 7 calls through the port's Direct3D 7, the default) "
                      "or native (DESIGN.md: Native renderer; in progress)"},

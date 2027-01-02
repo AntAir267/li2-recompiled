@@ -66,7 +66,7 @@ static void choose_size(void)
     int w = 0, h = 0;
     if (!strcasecmp(r, "native"))
         host_desktop_size(&w, &h);
-    else if (sscanf(r, "%dx%d", &w, &h) != 2 || w < 640 || h < 480)
+    else if (sscanf(r, "%d %*1[xX] %d", &w, &h) != 2 || w < 640 || h < 480)
         w = h = 0;
     play_w = w;
     play_h = h;
@@ -512,6 +512,58 @@ static int hook_sound_load_fn(CPU *c)
     return 1;
 }
 
+/* The islanders look 4 units ahead, the way they face, for a vehicle, and wait a second if there is one
+   (0x45889f). One who has turned to Pepper beside a parked car is left facing the car when Pepper
+   goes: it never leaves, and he only turns back to his path by walking, so he stood there for good (the
+   garage's couple at the corner; a bug of the original, the same at 30 fps). One who has not moved for
+   three looks looks along his path instead, until he faces along it: a vehicle on the path still
+   stops him. */
+static int hook_vehicle_ahead_fn(CPU *c)
+{
+    static struct { uint32_t o; float x, z; int looks, along; } w[60];
+    uint32_t o = R32(c->esp + 4);
+    for (uint32_t i = 0, e = 0x5d40280u; i < 60; i++, e += 0x84) {  /* (the walkers, 0x447b35) */
+        if (!R32(e) || R32(e + 8) != o)
+            continue;
+        float x = RF32(o + 0x3c), z = RF32(o + 0x44);
+        double path = RF32(e + 0x5c);
+        if (w[i].o != o || w[i].x != x || w[i].z != z)
+            w[i].looks = 0;
+        else
+            w[i].looks++;
+        if (w[i].o != o || fabs(remainder((double)RF32(o + 0x50) - path, 6.283185307179586)) < 0.02)
+            w[i].along = 0;
+        else if (w[i].looks >= 3 && !w[i].along) {
+            w[i].along = 1;
+            LOG(LOG_WIN, "%.4s waits for a vehicle: looks along the path", gstr(e + 0xc));
+        }
+        w[i].o = o, w[i].x = x, w[i].z = z;
+        if (!w[i].along)
+            return 0;
+        uint32_t ahead[3];                  /* (the object's third axis: the way it faces) */
+        for (uint32_t k = 0; k < 3; k++)
+            ahead[k] = R32(o + 0x2c + 4 * k);
+        WF32(o + 0x2c, (float)sin(path));
+        WF32(o + 0x30, 0);
+        WF32(o + 0x34, (float)cos(path));
+        F_00458320_orig(c);
+        for (uint32_t k = 0; k < 3; k++)
+            W32(o + 0x2c + 4 * k, ahead[k]);
+        return 1;
+    }
+    return 0;
+}
+
+/* FAST SKATEBOARD (Controls; options.txt fast_skateboard, off by default): the board's top speed in the
+   town half as high again, 33.8 units a second; as shipped it is 22.5, slower than running (28.9) */
+void fast_skateboard_set(int on)
+{
+    float top = on ? 1.125f : 0.75f;
+    WF32(consts + 20, top);
+    rm_board_top_7eafca = consts + 20;
+    memcpy(&rc_board_top, &top, 4);
+}
+
 void menu_init(void);
 void skin_init(void);
 void native_init(void);
@@ -527,6 +579,7 @@ void game_init(void)
     hook_area_input = hook_area_input_fn;
     hook_loading_frame = hook_loading_frame_fn;
     hook_sound_load = hook_sound_load_fn;
+    hook_vehicle_ahead = hook_vehicle_ahead_fn;
     hook_frontend = hook_frontend_fn;
     hook_cd_check = hook_cd_check_fn;
     hook_mode_filter = hook_mode_filter_fn;
@@ -538,6 +591,7 @@ void game_init(void)
     rm_unit_clock_53655a = rm_unit_clock_53673e = consts;   /* the countdown, the throw's sweep, */
     rm_unit_clock_87497b = rm_unit_clock_87498d = rm_unit_clock_87499f = consts;
     rm_unit_clock_882bc1 = consts;      /* the development camera (builds/en_v2.py) */
+    fast_skateboard_set(option_bool("fast_skateboard", 0));
     WF32(consts + 8, 1.0f);             /* 1 / clock (hook_game_clock_fn) */
     rm_inv_clock_526c4d = rm_inv_clock_7c75c1 = consts + 8;
     WF32(consts + 12, 15.0f);
@@ -546,6 +600,11 @@ void game_init(void)
         double k = (double)play_w / play_h / (4.0 / 3.0);
         WF32(consts + 4, (float)(0.7 * (k > 1 ? k : 1)));
         rm_cull_side_41016c = rm_cull_side_410176 = rm_cull_side_410184 = consts + 4;
+    }
+    if (play_w && play_h) {             /* the wrapped texts' place and line spacing by the screen's height */
+        W32(consts + 16, (uint32_t)(play_h * 640 / 480));
+        rm_text_height_421d41 = consts + 16;
+        rc_text_line_trim = (uint32_t)(8 * play_h / 480);
     }
     if (play_w && play_h) {             /* the menus' mouse pointer as at 640 x 480 */
         rc_cursor_w = (uint32_t)(40 * play_w / 640);

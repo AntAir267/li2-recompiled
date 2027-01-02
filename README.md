@@ -47,8 +47,8 @@ or changed.
 - The port's settings are in the game's own Options screens: Graphics has FOG (distance fog, off
   by default) and DISPLAY (VSYNC, FRAME LIMIT, ANTIALIASING, FRAME RATE FIX, GPU VERTICES, NATIVE RENDERER (in progress: DESIGN.md)); Controls has CAMERA
   (CAMERA SPEED and CAMERA TILT: how much of the camera's downward tilt is kept), CONTROLLER (DEAD
-  ZONE, the left stick's, 0-20 %, and VIBRATION) and PROMPTS (on-screen button prompts in brick
-  style, off by default); Cut Scenes has INTRO (the start-up movies). They apply at once and are kept in
+  ZONE, the left stick's, 0-20 %, and VIBRATION), PROMPTS (on-screen button prompts in brick
+  style, off by default) and FAST SKATEBOARD (50 % faster in town, off by default); Cut Scenes has INTRO (the start-up movies). They apply at once and are kept in
   `options.txt`, which also has a few more for power users. The draw distance is the game's own
   FOG DISTANCE slider on the Graphics screen (all the way down is the farthest).
 
